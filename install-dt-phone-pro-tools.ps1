@@ -1,6 +1,6 @@
 #Requires -RunAsAdministrator
 # DT Phone Tools Installer - Fully automated, no winget
-# Updated: 20.12.2026
+# Updated: 20.12.2026 - Fixed LibreOffice, Samsung USB Driver, Odin, Cleanup
 
 $ErrorActionPreference = "Continue"
 $ProgressPreference = "SilentlyContinue"
@@ -32,7 +32,7 @@ function Download-File {
     foreach ($url in $Urls) {
         try {
             Write-Host "  Versuche: $url" -ForegroundColor DarkGray
-            Invoke-WebRequest -Uri $url -OutFile $OutFile -UseBasicParsing -TimeoutSec 60
+            Invoke-WebRequest -Uri $url -OutFile $OutFile -UseBasicParsing -TimeoutSec 90
             if (Test-Path $OutFile -PathType Leaf) {
                 $size = (Get-Item $OutFile).Length
                 if ($size -gt 10000) {
@@ -73,31 +73,43 @@ if (Download-File -Urls $ptUrls -OutFile $ptZip -Name "Platform-Tools") {
 # ============================================================
 Write-Section "Samsung USB Driver"
 # ============================================================
-# Hinweis: Wird meist schon von Smart Switch / Kies mitinstalliert
+Write-Host "  Hinweis: Wird normalerweise schon von Smart Switch oder Kies mitinstalliert." -ForegroundColor Yellow
+Write-Host "  Offizielle Seite: https://developer.samsung.com/android-usb-driver" -ForegroundColor Yellow
+
 $usbExe = "$TempDir\Samsung_USB_Driver.exe"
 $usbUrls = @(
-    "https://developer.samsung.com/api/service/file/download?fileId=7f3c9e2b-8a4d-4f1e-9c6b-2d5e8f0a1b3c",  # Platzhalter – echte Direct-Links sind selten stabil
-    "https://downloadcenter.samsung.com/content/SW/202005/20200506112345678/SAMSUNG_USB_Driver_for_Mobile_Phones.exe" # Beispiel
+    # Direkte Links sind extrem unzuverlässig (häufig 404). 
+    # Falls du einen stabilen Spiegel hast, hier eintragen.
 )
-# Da direkte Links häufig 404 machen, machen wir es optional + Hinweis
-Write-Host "  Hinweis: Samsung USB Driver wird normalerweise von Smart Switch oder Kies mitinstalliert." -ForegroundColor Yellow
-Write-Host "  Offizielle Seite: https://developer.samsung.com/android-usb-driver" -ForegroundColor Yellow
-Write-Host "  [SKIP] Automatischer Download übersprungen (Links instabil). Bitte ggf. manuell von der offiziellen Seite laden." -ForegroundColor Yellow
+if ($usbUrls.Count -gt 0 -and (Download-File -Urls $usbUrls -OutFile $usbExe -Name "Samsung USB Driver")) {
+    Write-Host "  Installiere Samsung USB Driver..." -ForegroundColor Gray
+    Start-Process -FilePath $usbExe -ArgumentList "/S" -Wait -ErrorAction SilentlyContinue
+    Write-Host "  [OK] Samsung USB Driver installiert" -ForegroundColor Green
+} else {
+    Write-Host "  [SKIP] Automatischer Download übersprungen (Links zu unzuverlässig)." -ForegroundColor Yellow
+    Write-Host "  Bitte bei Bedarf manuell von der offiziellen Samsung Developer Seite laden." -ForegroundColor Yellow
+}
 
 # ============================================================
 Write-Section "Samsung Odin 3.14.1"
 # ============================================================
+Write-Host "  Odin wird von der Community verteilt (kein offizieller Samsung-Download)." -ForegroundColor Yellow
+Write-Host "  Empfohlen: XDA Forums → suche nach 'Odin3_v3.14.1'" -ForegroundColor Yellow
+
+$odinDir = "$ToolsRoot\Odin"
+New-Item -ItemType Directory -Force -Path $odinDir | Out-Null
+
 $odinZip = "$TempDir\Odin3_v3.14.1.zip"
 $odinUrls = @(
-    "https://github.com/realbbb/android-tools/releases/download/odin/Odin3_v3.14.1.zip",
-    "https://www.androidfilehost.com/?fid=1076344000989089204",  # Beispiel – oft ändert sich
-    "https://dl.google.com/android/repository/platform-tools-latest-windows.zip" # Fallback dummy
+    # Hier können stabile Spiegel eingetragen werden, sobald verfügbar.
+    # Die meisten direkten Links sterben schnell.
 )
-# Bessere Praxis: Ordner anlegen + klaren Hinweis
-Write-Host "  Odin wird von der Community verteilt (kein offizieller Samsung-Download)." -ForegroundColor Yellow
-Write-Host "  Empfohlen: XDA Forums → suche 'Odin3_v3.14.1'" -ForegroundColor Yellow
-Write-Host "  [MANUELL] Bitte Odin3_v3.14.1.zip manuell nach $ToolsRoot\Odin entpacken." -ForegroundColor Yellow
-New-Item -ItemType Directory -Force -Path "$ToolsRoot\Odin" | Out-Null
+if ($odinUrls.Count -gt 0 -and (Download-File -Urls $odinUrls -OutFile $odinZip -Name "Odin 3.14.1")) {
+    Expand-Archive -Path $odinZip -DestinationPath $odinDir -Force
+    Write-Host "  [OK] Odin nach $odinDir extrahiert" -ForegroundColor Green
+} else {
+    Write-Host "  [MANUELL] Bitte Odin3_v3.14.1.zip manuell nach $odinDir entpacken." -ForegroundColor Yellow
+}
 
 # ============================================================
 Write-Section "HxD Hex-Editor"
@@ -119,8 +131,6 @@ if (Download-File -Urls $hxdUrls -OutFile $hxdZip -Name "HxD") {
 # ============================================================
 Write-Section "Samsung Smart Switch"
 # ============================================================
-# Smart Switch ist mittlerweile primär Microsoft Store.
-# Legacy Standalone versuchen wir trotzdem.
 $ssExe = "$TempDir\SmartSwitchSetup.exe"
 $ssUrls = @(
     "https://www.samsung.com/global/download/smartswitchwin",
@@ -279,7 +289,7 @@ $dockerExe = "$TempDir\DockerDesktopInstaller.exe"
 $dockerUrls = @(
     "https://desktop.docker.com/win/main/amd64/Docker%20Desktop%20Installer.exe"
 )
-Write-Host "  Docker Desktop ist groß (~500 MB). Download starten?" -ForegroundColor Yellow
+Write-Host "  Docker Desktop ist groß (~500 MB)." -ForegroundColor Yellow
 if (Download-File -Urls $dockerUrls -OutFile $dockerExe -Name "Docker Desktop") {
     Write-Host "  Installiere Docker Desktop (silent)..." -ForegroundColor Gray
     Start-Process -FilePath $dockerExe -ArgumentList "install --quiet --accept-license" -Wait
@@ -301,13 +311,13 @@ try {
 # ============================================================
 Write-Section "Phone Dump Helper"
 # ============================================================
-$dumpScript = @"
+$dumpScript = @'
 # DT Phone Dump Helper
 # Speichert unter Desktop\Phones\[Gerätename]\
 
-`$ErrorActionPreference = "Stop"
-`$Desktop = [Environment]::GetFolderPath("Desktop")
-`$PhonesRoot = Join-Path `$Desktop "Phones"
+$ErrorActionPreference = "Stop"
+$Desktop = [Environment]::GetFolderPath("Desktop")
+$PhonesRoot = Join-Path $Desktop "Phones"
 
 if (-not (Get-Command adb -ErrorAction SilentlyContinue)) {
     Write-Host "ADB nicht im PATH gefunden!" -ForegroundColor Red
@@ -318,44 +328,44 @@ if (-not (Get-Command adb -ErrorAction SilentlyContinue)) {
 Write-Host "Warte auf Gerät (USB-Debugging muss an sein)..." -ForegroundColor Cyan
 adb wait-for-device
 
-`$model = (adb shell getprop ro.product.model).Trim()
-`$device = (adb shell getprop ro.product.device).Trim()
-`$safeName = (`$model -replace '[\\/:*?"<>|]', '_')
+$model = (adb shell getprop ro.product.model).Trim()
+$device = (adb shell getprop ro.product.device).Trim()
+$safeName = ($model -replace '[\\/:*?"<>|]', '_')
 
-`$target = Join-Path `$PhonesRoot `$safeName
-New-Item -ItemType Directory -Force -Path `$target | Out-Null
-New-Item -ItemType Directory -Force -Path "`$target\system_media" | Out-Null
-New-Item -ItemType Directory -Force -Path "`$target\apks" | Out-Null
+$target = Join-Path $PhonesRoot $safeName
+New-Item -ItemType Directory -Force -Path $target | Out-Null
+New-Item -ItemType Directory -Force -Path "$target\system_media" | Out-Null
+New-Item -ItemType Directory -Force -Path "$target\apks" | Out-Null
 
-Write-Host "Gerät erkannt: `$model (`$device)" -ForegroundColor Green
-Write-Host "Zielordner: `$target" -ForegroundColor Green
+Write-Host "Gerät erkannt: $model ($device)" -ForegroundColor Green
+Write-Host "Zielordner: $target" -ForegroundColor Green
 
 # build.prop
-adb pull /system/build.prop "`$target\build.prop" 2>`$null
-adb shell getprop > "`$target\getprop.txt"
+adb pull /system/build.prop "$target\build.prop" 2>$null
+adb shell getprop > "$target\getprop.txt"
 
 # /system/media
 Write-Host "Kopiere /system/media ..." -ForegroundColor Cyan
-adb pull /system/media "`$target\system_media" 2>`$null
+adb pull /system/media "$target\system_media" 2>$null
 
 # Preinstalled APKs
 Write-Host "Sammle vorinstallierte APKs ..." -ForegroundColor Cyan
-`$packages = adb shell pm list packages -f -s
-foreach (`$line in `$packages) {
-    if (`$line -match 'package:(.+?)=(.+)') {
-        `$apkPath = `$matches[1]
-        `$pkgName = `$matches[2]
-        `$fileName = Split-Path `$apkPath -Leaf
-        adb pull `$apkPath "`$target\apks\`$fileName" 2>`$null
+$packages = adb shell pm list packages -f -s
+foreach ($line in $packages) {
+    if ($line -match 'package:(.+?)=(.+)') {
+        $apkPath = $matches[1]
+        $pkgName = $matches[2]
+        $fileName = Split-Path $apkPath -Leaf
+        adb pull $apkPath "$target\apks\$fileName" 2>$null
     }
 }
 
 Write-Host ""
 Write-Host "Fertig! Alles liegt unter:" -ForegroundColor Green
-Write-Host `$target -ForegroundColor White
-explorer `$target
+Write-Host $target -ForegroundColor White
+explorer $target
 pause
-"@
+'@
 
 $dumpPath = "$ToolsRoot\DT-Phone-Dump.ps1"
 $dumpScript | Out-File -FilePath $dumpPath -Encoding UTF8
@@ -380,9 +390,9 @@ Write-Host "  Nach dem Lauf neues Terminal öffnen (PATH)." -ForegroundColor Yel
 Write-Host "  Bei WSL / Docker ggf. neu starten." -ForegroundColor Yellow
 Write-Host ""
 
-# Cleanup (robuster)
+# Cleanup (robuster gegen kurze Pfade / locked files)
 try {
-    if (Test-Path $TempDir) {
+    if (Test-Path -LiteralPath $TempDir) {
         Remove-Item -LiteralPath $TempDir -Recurse -Force -ErrorAction SilentlyContinue
     }
 } catch {
