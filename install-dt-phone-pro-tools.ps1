@@ -140,7 +140,7 @@ $odinZip = Join-Path $TempDir "Odin3_v3.14.1.zip"
 $odinOk  = $false
 
 $odinUrls = @(
-    "https://xdaforums.com/attachments/odin3-v3-14-1-zip.5158505/"
+    "https://raw.githubusercontent.com/deutschich/danltech-sw-win/main/Odin3%20v3.14.1.zip"
 )
 
 foreach ($url in $odinUrls) {
@@ -163,7 +163,7 @@ if (-not $odinOk) {
 Odin konnte nicht automatisch geladen werden.
 
 Lade manuell:
-https://xdaforums.com/attachments/odin3-v3-14-1-zip.5158505/
+https://raw.githubusercontent.com/deutschich/danltech-sw-win/main/Odin3%20v3.14.1.zip
 
 Entpacke den Inhalt in:
 $odinDir
