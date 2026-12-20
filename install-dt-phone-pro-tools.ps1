@@ -140,31 +140,38 @@ $odinZip = Join-Path $TempDir "Odin3_v3.14.1.zip"
 $odinOk  = $false
 
 $odinUrls = @(
-    "https://github.com/realbbb/android-tools/releases/download/v3.14.1/Odin3_v3.14.1.zip",
-    "https://github.com/nickintheuniverse/Odin3/releases/download/3.14.1/Odin3_v3.14.1.zip"
+    "https://xdaforums.com/attachments/odin3-v3-14-1-zip.5158505/"
 )
 
 foreach ($url in $odinUrls) {
     if (Download-File -Url $url -OutFile $odinZip) {
-        if ((Get-Item $odinZip).Length -gt 500KB) {
+        if ((Get-Item $odinZip).Length -gt 1MB) {
             Expand-Zip -ZipPath $odinZip -Dest $odinDir
             Write-Ok "Odin extrahiert nach $odinDir"
             $odinOk = $true
             break
+        } else {
+            Write-Warn "Datei zu klein – wahrscheinlich kein echter Download"
+            Remove-Item $odinZip -Force -ErrorAction SilentlyContinue
         }
     }
 }
+
 if (-not $odinOk) {
     New-Item -ItemType Directory -Path $odinDir -Force | Out-Null
     @"
 Odin konnte nicht automatisch geladen werden.
-Bitte Odin3_v3.14.1.zip von XDA (realbbb Thread) herunterladen
-und in diesen Ordner entpacken:
 
+Lade manuell:
+https://xdaforums.com/attachments/odin3-v3-14-1-zip.5158505/
+
+Entpacke den Inhalt in:
 $odinDir
-"@ | Set-Content (Join-Path $odinDir "README.txt") -Encoding UTF8
-    Write-Warn "Odin automatischer Download fehlgeschlagen – Ordner angelegt."
+"@ | Set-Content -LiteralPath (Join-Path $odinDir "README.txt") -Encoding UTF8
+
+    Write-Warn "Odin automatischer Download fehlgeschlagen – Ordner + README angelegt."
 }
+
 $Results.Add([pscustomobject]@{ Paket = "Odin 3.14.1"; Status = $(if($odinOk){"OK"}else{"MANUELL"}) })
 
 # ============================================================
